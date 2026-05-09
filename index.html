@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WAF Defense Simulation — Nexford University</title>
+
+<!-- Brand fonts: Plus Jakarta Sans + DM Mono. No italic. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+/* =========================================================
+   1. DESIGN TOKENS (Dark SOC + Nexford yellow accent)
+========================================================= */
+:root {
+  --nx-yellow:  #FFFF02;
+  --nx-black:   #0A0A0A;
+  --nx-white:   #FFFFFF;
+
+  --soc-bg:        #0A0E14;
+  --soc-surface:   #131820;
+  --soc-surface-2: #1B2230;
+  --soc-border:    #232C3D;
+  --soc-border-2:  #2D3850;
+  --soc-text:      #E6EDF3;
+  --soc-text-2:    #98A2B3;
+  --soc-text-3:    #5C6577;
+
+  --soc-good:      #36D399;
+  --soc-good-bg:   rgba(54, 211, 153, 0.10);
+  --soc-warn:      #FACC15;
+  --soc-warn-bg:   rgba(250, 204, 21, 0.10);
+  --soc-bad:       #F43F5E;
+  --soc-bad-bg:    rgba(244, 63, 94, 0.10);
+  --soc-cyan:      #38BDF8;
+  --soc-cyan-bg:   rgba(56, 189, 248, 0.10);
+  --soc-violet:    #A78BFA;
+
+  --nx-radius: 14px;
+  --nx-radius-sm: 8px;
+  --nx-shadow: 0 1px 0 rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.30);
+
+  --nx-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --nx-font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* =========================================================
+   2. BASE
+========================================================= */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--nx-font-sans);
+  color: var(--soc-text);
+  background: var(--soc-bg);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Subtle grid pattern */
+body::before {
+  content: "";
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+  z-index: 0;
+}
+main, header, footer, .soc-bar, .nx-stepper-wrap { position: relative; z-index: 1; }
+
+.label {
+  font-family: var(--nx-font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--soc-text-3);
+}
+
+/* =========================================================
+   3. HEADER (Nexford wordmark text only)
+========================================================= */
+.nx-header { background: var(--nx-yellow); padding: 16px 28px; border-bottom: 1px solid var(--nx-black); }
+.nx-header-inner { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.nx-wordmark { font-weight: 800; font-size: 18px; color: var(--nx-black); letter-spacing: -0.01em; }
+.nx-wordmark::before {
+  content: ""; display: inline-block; width: 4px; height: 22px;
+  background: var(--nx-black); margin-right: 12px; vertical-align: middle;
+}
+.nx-course-tag {
+  margin-left: auto; font-family: var(--nx-font-mono); font-size: 11px;
+  background: var(--nx-black); color: var(--nx-yellow);
+  padding: 6px 10px; border-radius: 999px; letter-spacing: 0.04em;
+}
+
+/* =========================================================
+   4. SOC TOP BAR
+========================================================= */
+.soc-bar {
+  background: var(--soc-surface); border-bottom: 1px solid var(--soc-border);
+  padding: 10px 28px;
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  font-family: var(--nx-font-mono); font-size: 12px; color: var(--soc-text-2);
+}
+.soc-bar .pip {
+  display: inline-block; width: 8px; height: 8px;
+  background: var(--soc-good); border-radius: 50%;
+  box-shadow: 0 0 8px var(--soc-good); margin-right: 6px;
+}
+.soc-bar .div { color: var(--soc-text-3); margin: 0 6px; }
+.soc-bar .right { margin-left: auto; }
+
+/* =========================================================
+   5. STEPPER + PROGRESS BAR
+========================================================= */
+.nx-stepper-wrap {
+  background: var(--soc-bg); border-bottom: 1px solid var(--soc-border);
+  padding: 14px 28px; position: sticky; top: 0; z-index: 10;
+}
+.nx-stepper { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.nx-stepper::-webkit-scrollbar { display: none; }
+.nx-step {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 14px; border-radius: 999px;
+  background: var(--soc-surface); border: 1px solid var(--soc-border);
+  font-size: 12.5px; font-weight: 600; color: var(--soc-text-2);
+  white-space: nowrap; transition: all .25s ease; flex-shrink: 0;
+}
+.nx-step .num {
+  font-family: var(--nx-font-mono); font-size: 10.5px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--soc-border); color: var(--soc-text-2);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.nx-step.is-active { background: var(--nx-yellow); color: var(--nx-black); border-color: var(--nx-yellow); }
+.nx-step.is-active .num { background: var(--nx-black); color: var(--nx-yellow); }
+.nx-step.is-done .num { background: var(--soc-good); color: var(--nx-black); }
+.nx-step-divider { width: 14px; height: 1px; background: var(--soc-border); flex-shrink: 0; }
+
+.progress-meter { max-width: 1280px; margin: 12px auto 0; display: flex; align-items: center; gap: 14px; }
+.progress-track { flex: 1; height: 4px; background: var(--soc-border); border-radius: 999px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--nx-yellow); width: 0%; transition: width .5s ease; }
+.progress-meta { font-family: var(--nx-font-mono); font-size: 11px; color: var(--soc-text-3); letter-spacing: 0.04em; white-space: nowrap; }
+
+/* =========================================================
+   6. STAGE
+========================================================= */
+.nx-stage { max-width: 1280px; margin: 28px auto 80px; padding: 0 28px; }
+.nx-card {
+  background: var(--soc-surface);
+  border: 1px solid var(--soc-border);
+  border-radius: var(--nx-radius);
+  box-shadow: var(--nx-shadow);
+  padding: 28px;
+}
+.nx-section-head { margin-bottom: 20px; }
+.nx-section-head h2 { font-size: 26px; font-weight: 700; margin: 6px 0 6px; letter-spacing: -0.01em; color: var(--soc-text); }
+.nx-section-head p { margin: 0; color: var(--soc-text-2); max-width: 760px; }
+.nx-phase { display: none; animation: fadeUp .35s ease both; }
+.nx-phase.is-visible { display: block; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================================================
+   7. INTRO
+========================================================= */
+.nx-intro-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; align-items: stretch; }
+.nx-intro-grid > div { min-width: 0; }
+.nx-intro h1 {
+  font-size: clamp(32px, 4.6vw, 48px); font-weight: 800;
+  line-height: 1.04; letter-spacing: -0.015em;
+  margin: 12px 0 14px; color: var(--soc-text);
+}
+.nx-intro p.lede { font-size: 16px; color: var(--soc-text-2); margin: 0 0 22px; max-width: 640px; }
+.nx-role-card {
+  background: linear-gradient(180deg, var(--soc-surface-2) 0%, var(--soc-surface) 100%);
+  border: 1px solid var(--soc-border-2); border-radius: var(--nx-radius);
+  padding: 26px; display: flex; flex-direction: column; justify-content: space-between;
+  position: relative; overflow: hidden;
+}
+.nx-role-card::after {
+  content: ""; position: absolute; right: -60px; top: -60px;
+  width: 200px; height: 200px; background: var(--nx-yellow);
+  border-radius: 50%; opacity: 0.06;
+}
+.nx-role-card .label { color: var(--nx-yellow); }
+.nx-role-card .role-name { font-size: 24px; font-weight: 700; margin: 8px 0 6px; color: var(--soc-text); }
+.nx-role-card .org-name { font-family: var(--nx-font-mono); font-size: 12.5px; color: var(--soc-text-3); margin-bottom: 18px; }
+.nx-role-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; color: var(--soc-text-2); }
+.nx-role-card ul li::before { content: "▸ "; color: var(--nx-yellow); margin-right: 4px; }
+
+.nx-objectives { display: grid; gap: 10px; margin: 24px 0 26px; }
+.nx-obj { display: flex; gap: 14px; padding: 14px 16px; border: 1px solid var(--soc-border); border-radius: var(--nx-radius-sm); background: var(--soc-bg); }
+.nx-obj .num { font-family: var(--nx-font-mono); font-size: 11.5px; font-weight: 500; color: var(--soc-text-3); flex-shrink: 0; width: 28px; }
+.nx-obj .text { font-size: 13.5px; color: var(--soc-text-2); }
+.nx-obj .text strong { font-weight: 700; display: block; margin-bottom: 2px; color: var(--soc-text); }
+
+/* =========================================================
+   8. BUTTONS
+========================================================= */
+.nx-btn {
+  font-family: var(--nx-font-sans); font-weight: 700; font-size: 14px;
+  padding: 11px 22px; border-radius: 999px;
+  border: 1.5px solid var(--nx-yellow); background: var(--nx-yellow);
+  color: var(--nx-black); cursor: pointer;
+  transition: transform .15s ease, opacity .15s ease;
+}
+.nx-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.nx-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.nx-btn.secondary { background: transparent; color: var(--soc-text); border-color: var(--soc-border-2); }
+.nx-btn.ghost { background: var(--soc-surface-2); color: var(--soc-text); border-color: var(--soc-border-2); }
+.nx-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; align-items: center; }
+
+/* =========================================================
+   9. LIVE STATUS READOUT
+========================================================= */
+.status-readout {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.status-card {
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-border);
+  border-radius: var(--nx-radius-sm);
+  padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.status-card .stat-label {
+  font-family: var(--nx-font-mono); font-size: 10.5px;
+  letter-spacing: 0.06em; color: var(--soc-text-3);
+  text-transform: uppercase;
+}
+.status-card .stat-value {
+  font-size: 22px; font-weight: 800; letter-spacing: -0.01em; color: var(--soc-text);
+}
+.status-card .stat-bar { height: 5px; background: var(--soc-border); border-radius: 999px; overflow: hidden; }
+.status-card .stat-fill { height: 100%; border-radius: 999px; transition: width .6s ease; width: 0%; background: var(--nx-yellow); }
+.status-card[data-tone="protect"] .stat-value { color: var(--soc-good); }
+.status-card[data-tone="protect"] .stat-fill  { background: var(--soc-good); }
+.status-card[data-tone="risk"]    .stat-value { color: var(--soc-bad); }
+.status-card[data-tone="risk"]    .stat-fill  { background: var(--soc-bad); }
+
+/* =========================================================
+   10. PHASE 1 — APPLICATION REVIEW CARDS
+========================================================= */
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-top: 8px;
+}
+.app-card {
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-border);
+  border-radius: var(--nx-radius-sm);
+  padding: 18px;
+  cursor: pointer;
+  transition: all .2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+}
+.app-card:hover { border-color: var(--nx-yellow); transform: translateY(-1px); }
+.app-card.is-reviewed::after {
+  content: "Reviewed";
+  position: absolute;
+  top: 14px; right: 14px;
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  background: var(--soc-good-bg);
+  color: var(--soc-good);
+  padding: 3px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.05em;
+}
+
+.app-card .head { display: flex; align-items: center; gap: 12px; }
+.app-card .icon-box {
+  width: 40px; height: 40px;
+  border-radius: 8px;
+  background: var(--soc-surface-2);
+  border: 1px solid var(--soc-border-2);
+  display: flex; align-items: center; justify-content: center;
+}
+.app-card .icon-box svg { width: 20px; height: 20px; stroke-width: 1.6; }
+.app-card[data-sev="high"]   .icon-box { color: var(--soc-bad); }
+.app-card[data-sev="medium"] .icon-box { color: var(--soc-warn); }
+.app-card[data-sev="low"]    .icon-box { color: var(--soc-good); }
+.app-card .name { font-weight: 700; font-size: 15px; color: var(--soc-text); line-height: 1.25; }
+.app-card .desc { font-size: 13px; color: var(--soc-text-2); margin: 0; }
+.app-card .risks-label {
+  font-family: var(--nx-font-mono); font-size: 10.5px;
+  color: var(--soc-text-3); letter-spacing: 0.05em;
+  text-transform: uppercase; margin-top: 2px;
+}
+.app-card .risks {
+  list-style: none; margin: 4px 0 0; padding: 0;
+  display: grid; gap: 6px; font-size: 13px;
+}
+.app-card .risks li {
+  color: var(--soc-text-2);
+  padding-left: 14px;
+  position: relative;
+}
+.app-card .risks li::before {
+  content: "!";
+  position: absolute; left: 0; top: 0;
+  width: 10px; height: 10px;
+  font-size: 10px; font-weight: 800;
+  color: var(--soc-bad);
+}
+.app-card .sev-pill {
+  align-self: flex-start;
+  font-family: var(--nx-font-mono); font-size: 10px;
+  padding: 4px 10px; border-radius: 999px;
+  letter-spacing: 0.05em; text-transform: uppercase;
+}
+.app-card[data-sev="high"]   .sev-pill { background: var(--soc-bad-bg);  color: var(--soc-bad);  }
+.app-card[data-sev="medium"] .sev-pill { background: var(--soc-warn-bg); color: var(--soc-warn); }
+.app-card[data-sev="low"]    .sev-pill { background: var(--soc-good-bg); color: var(--soc-good); }
+
+/* =========================================================
+   11. PHASE 2 — THREAT EVENTS
+========================================================= */
+.event-list { display: grid; gap: 10px; }
+.event-item {
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-border);
+  border-left: 3px solid var(--soc-bad);
+  border-radius: var(--nx-radius-sm);
+  padding: 14px 16px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  align-items: center;
+  transition: all .2s ease;
+}
+.event-item:hover { border-color: var(--nx-yellow); }
+.event-item.is-done { opacity: 0.7; border-left-color: var(--soc-good); }
+.event-item .ev-num {
+  font-family: var(--nx-font-mono); font-size: 11px;
+  letter-spacing: 0.05em; color: var(--soc-text-3);
+  padding: 4px 10px; border-radius: 4px;
+  background: var(--soc-surface-2);
+}
+.event-item .ev-ttl { font-weight: 700; font-size: 14.5px; color: var(--soc-text); }
+.event-item .ev-meta { font-family: var(--nx-font-mono); font-size: 11px; color: var(--soc-text-3); margin-top: 2px; }
+.event-item .ev-status {
+  font-family: var(--nx-font-mono); font-size: 10.5px; letter-spacing: 0.05em;
+  color: var(--soc-text-3);
+  padding: 4px 10px;
+  border: 1px solid var(--soc-border-2);
+  border-radius: 999px;
+}
+.event-item.is-done .ev-status { color: var(--soc-good); border-color: rgba(54,211,153,0.3); }
+
+.event-detail { display: none; }
+.event-detail.is-open { display: block; }
+.event-banner {
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-border);
+  border-left: 3px solid var(--soc-bad);
+  border-radius: var(--nx-radius-sm);
+  padding: 18px;
+  margin-bottom: 18px;
+}
+.event-banner .head { font-family: var(--nx-font-mono); font-size: 11px; letter-spacing: 0.06em; color: var(--soc-text-3); text-transform: uppercase; margin-bottom: 8px; }
+.event-banner .ttl { font-weight: 700; font-size: 17px; color: var(--soc-text); margin-bottom: 6px; }
+.event-banner .desc { color: var(--soc-text-2); font-size: 14px; }
+
+.q-block {
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-border);
+  border-radius: var(--nx-radius-sm);
+  padding: 18px;
+  margin-bottom: 12px;
+}
+.q-block .q-meta { font-family: var(--nx-font-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--soc-text-3); }
+.q-block .prompt { font-weight: 600; font-size: 15px; color: var(--soc-text); margin: 4px 0 12px; }
+.q-block .options { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt-pill {
+  appearance: none;
+  border: 1.5px solid var(--soc-border-2);
+  background: var(--soc-surface);
+  font-family: var(--nx-font-sans); font-size: 13px; font-weight: 600;
+  color: var(--soc-text);
+  padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  transition: all .18s ease;
+}
+.opt-pill:hover:not(:disabled) { border-color: var(--nx-yellow); }
+.opt-pill.is-selected { background: var(--nx-yellow); color: var(--nx-black); border-color: var(--nx-yellow); }
+.opt-pill.is-correct { background: var(--soc-good-bg); color: var(--soc-good); border-color: var(--soc-good); }
+.opt-pill.is-wrong   { background: var(--soc-bad-bg); color: var(--soc-bad); border-color: var(--soc-bad); }
+.opt-pill:disabled { cursor: not-allowed; }
+
+.q-feedback {
+  display: none; margin-top: 12px; font-size: 13px;
+  background: var(--soc-surface-2);
+  border-left: 3px solid var(--nx-yellow);
+  padding: 10px 12px; border-radius: 4px;
+  color: var(--soc-text-2);
+}
+.q-feedback strong { color: var(--soc-text); }
+.q-block.is-graded .q-feedback { display: block; }
+
+/* =========================================================
+   12. PHASE 3 — LAYERED DEFENSE TOGGLES
+========================================================= */
+.defense-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 8px;
+}
+.defense-card {
+  background: var(--soc-bg);
+  border: 1.5px solid var(--soc-border-2);
+  border-radius: var(--nx-radius-sm);
+  padding: 16px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  transition: all .2s ease;
+}
+.defense-card .icon-box {
+  width: 38px; height: 38px;
+  border-radius: 8px;
+  background: var(--soc-surface-2);
+  border: 1px solid var(--soc-border-2);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--soc-cyan);
+  flex-shrink: 0;
+}
+.defense-card .icon-box svg { width: 18px; height: 18px; stroke-width: 1.6; }
+.defense-card .body { flex: 1; min-width: 0; }
+.defense-card .name { font-weight: 700; font-size: 14.5px; color: var(--soc-text); margin: 0 0 4px; }
+.defense-card .why  { font-size: 13px; color: var(--soc-text-2); margin: 0 0 10px; line-height: 1.45; }
+.defense-card .apply-btn {
+  appearance: none;
+  font-family: var(--nx-font-sans); font-weight: 700; font-size: 12.5px;
+  background: var(--soc-surface);
+  color: var(--soc-text);
+  border: 1.5px solid var(--soc-border-2);
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .18s ease;
+}
+.defense-card .apply-btn:hover { border-color: var(--nx-yellow); }
+
+.defense-card.is-applied { border-color: var(--soc-good); background: var(--soc-good-bg); }
+.defense-card.is-applied .icon-box { color: var(--soc-good); border-color: var(--soc-good); }
+.defense-card.is-applied .apply-btn {
+  background: var(--soc-good);
+  color: var(--nx-black);
+  border-color: var(--soc-good);
+  cursor: default;
+}
+
+.defense-feedback {
+  display: none;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--soc-good);
+  font-family: var(--nx-font-mono);
+  letter-spacing: 0.04em;
+}
+.defense-card.is-applied .defense-feedback { display: block; }
+
+/* =========================================================
+   13. PHASE 4 — REFLECTION
+========================================================= */
+.reflection-list { display: grid; gap: 14px; }
+.reflect-card {
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-border);
+  border-radius: var(--nx-radius-sm);
+  padding: 18px;
+}
+.reflect-card .q-num { font-family: var(--nx-font-mono); font-size: 11px; letter-spacing: 0.05em; color: var(--soc-text-3); }
+.reflect-card .q-prompt { font-weight: 600; font-size: 15px; color: var(--soc-text); margin: 6px 0 10px; }
+.reflect-card textarea {
+  width: 100%; min-height: 90px;
+  background: var(--soc-surface);
+  border: 1.5px solid var(--soc-border-2);
+  border-radius: var(--nx-radius-sm);
+  padding: 12px;
+  font-family: var(--nx-font-sans); font-size: 14px; color: var(--soc-text);
+  resize: vertical;
+}
+.reflect-card textarea:focus { outline: none; border-color: var(--nx-yellow); }
+
+/* =========================================================
+   14. SUMMARY DASHBOARD
+========================================================= */
+.nx-dash-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px; margin-top: 4px;
+}
+.nx-metric-card {
+  background: var(--soc-bg); border: 1px solid var(--soc-border);
+  border-radius: var(--nx-radius); padding: 22px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.nx-metric-card .label { margin-bottom: 0; }
+.nx-metric-card .value { font-size: 42px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; color: var(--soc-text); }
+.nx-metric-card .of { color: var(--soc-text-3); font-size: 13px; }
+.nx-metric-card .bar { height: 6px; background: var(--soc-border); border-radius: 999px; overflow: hidden; }
+.nx-metric-card .bar-fill { height: 100%; background: var(--nx-yellow); border-radius: 999px; width: 0%; transition: width .8s ease; }
+.nx-metric-card.accent { background: var(--nx-yellow); border-color: var(--nx-yellow); }
+.nx-metric-card.accent .label,
+.nx-metric-card.accent .value,
+.nx-metric-card.accent .of { color: var(--nx-black); }
+.nx-metric-card.accent .bar { background: rgba(0,0,0,0.18); }
+.nx-metric-card.accent .bar-fill { background: var(--nx-black); }
+
+.nx-improve-card {
+  margin-top: 22px; background: var(--soc-bg);
+  border: 1px solid var(--soc-border); border-radius: var(--nx-radius);
+  padding: 22px;
+}
+.nx-improve-card h3 { margin: 4px 0 12px; font-size: 17px; color: var(--soc-text); }
+.nx-improve-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nx-improve-list li {
+  border-left: 3px solid var(--nx-yellow);
+  background: var(--soc-surface-2);
+  padding: 12px 14px; border-radius: 4px;
+  font-size: 14px; color: var(--soc-text-2);
+}
+.nx-improve-list li.ok { border-left-color: var(--soc-good); }
+.nx-takeaway {
+  margin-top: 22px; padding: 22px; border-radius: var(--nx-radius);
+  background: linear-gradient(180deg, var(--soc-surface-2) 0%, var(--soc-bg) 100%);
+  border: 1px solid var(--soc-border-2);
+}
+.nx-takeaway .label { color: var(--nx-yellow); }
+.nx-takeaway p { margin: 8px 0 0; font-size: 14.5px; color: var(--soc-text-2); }
+
+/* =========================================================
+   15. FOOTER
+========================================================= */
+.nx-footer { border-top: 1px solid var(--soc-border); padding: 22px 28px; background: var(--soc-bg); text-align: center; }
+.nx-footer p { margin: 0; font-family: var(--nx-font-mono); font-size: 11.5px; color: var(--soc-text-3); letter-spacing: 0.04em; }
+
+/* =========================================================
+   16. RESPONSIVE
+========================================================= */
+@media (max-width: 920px) {
+  .nx-intro-grid { grid-template-columns: 1fr; }
+  .app-grid { grid-template-columns: 1fr; }
+  .defense-grid { grid-template-columns: 1fr; }
+  .status-readout { grid-template-columns: 1fr; }
+}
+@media (max-width: 540px) {
+  .nx-card { padding: 20px; }
+  .nx-stage { padding: 0 18px; margin-bottom: 56px; }
+  .nx-stepper-wrap { padding: 12px 18px; }
+  .nx-header { padding: 12px 18px; }
+  .soc-bar { padding: 10px 18px; }
+  .nx-course-tag { display: none; }
+  .nx-section-head h2 { font-size: 22px; }
+  .nx-step-divider { display: none; }
+  .nx-metric-card .value { font-size: 34px; }
+  .event-item { grid-template-columns: 1fr; gap: 6px; }
+  .event-item .ev-status { justify-self: start; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="nx-header" role="banner">
+  <div class="nx-header-inner">
+    <div class="nx-wordmark">Nexford University</div>
+    <div class="nx-course-tag">AIA3250 · Section 3 · Application Defense</div>
+  </div>
+</header>
+
+<!-- SOC BAR -->
+<div class="soc-bar" aria-hidden="true">
+  <span><span class="pip"></span>SOC LIVE</span>
+  <span class="div">|</span>
+  <span>OPERATOR: <span style="color:var(--soc-text);">SOC Analyst</span></span>
+  <span class="div">|</span>
+  <span>ENV: ECOMMERCE</span>
+  <span class="right">WAF DEFENSE MODE</span>
+</div>
+
+<!-- STEPPER + PROGRESS -->
+<div class="nx-stepper-wrap">
+  <nav class="nx-stepper" id="stepper" aria-label="Phases"></nav>
+  <div class="progress-meter">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <span class="progress-meta" id="progressMeta">0% complete</span>
+  </div>
+</div>
+
+<!-- STAGE -->
+<main class="nx-stage" id="stage">
+
+  <!-- ============ PHASE 0 — INTRO ============ -->
+  <section class="nx-phase is-visible" id="phase-0">
+    <div class="nx-intro-grid">
+      <div class="nx-card">
+        <span class="label">Interactive Simulation</span>
+        <h1>WAF Defense Simulation</h1>
+        <p class="lede">
+          ShopWell, a mid-sized ecommerce company, has seen suspicious activity hitting its public
+          website and payment portal over the last 48 hours. As today's SOC analyst, you'll review
+          the company's web applications, work five live security events, and decide which layered
+          defenses to apply across the environment.
+        </p>
+
+        <span class="label" style="display:block; margin-top:6px;">What you will practice</span>
+        <div class="nx-objectives">
+          <div class="nx-obj"><div class="num">01</div><div class="text"><strong>Review the applications</strong>Walk through four web apps and the visible risks each one carries.</div></div>
+          <div class="nx-obj"><div class="num">02</div><div class="text"><strong>Triage threat events</strong>For each event, choose the responding control, decide if the WAF should block or monitor, and identify the affected app.</div></div>
+          <div class="nx-obj"><div class="num">03</div><div class="text"><strong>Strengthen the layers</strong>Apply six layered defenses with immediate feedback on what each one buys you.</div></div>
+          <div class="nx-obj"><div class="num">04</div><div class="text"><strong>Reflect</strong>Three short prompts to consolidate the lessons.</div></div>
+        </div>
+
+        <div class="nx-actions">
+          <button class="nx-btn" id="startBtn">Begin shift →</button>
+        </div>
+      </div>
+
+      <div class="nx-role-card">
+        <div>
+          <span class="label">Your Role</span>
+          <div class="role-name">SOC Analyst</div>
+          <div class="org-name">ShopWell Ecommerce · Application Defense</div>
+        </div>
+        <ul>
+          <li>Public ecommerce website</li>
+          <li>Payment portal (PCI in scope)</li>
+          <li>Employee login portal</li>
+          <li>Internal admin dashboard</li>
+        </ul>
+        <div style="margin-top: 18px;">
+          <span class="label">Reporting To</span>
+          <div style="font-weight: 700; margin-top: 4px; color: var(--soc-text);">Senior SOC Lead</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHASE 1 — APPLICATION REVIEW ============ -->
+  <section class="nx-phase" id="phase-1">
+    <div class="nx-card">
+      <div class="nx-section-head">
+        <span class="label">Phase 01 · Application Review</span>
+        <h2>Walk the application landscape</h2>
+        <p>Four applications are in scope today. Click each card to mark it reviewed and study the visible risks. Open all four before continuing.</p>
+      </div>
+
+      <div class="status-readout">
+        <div class="status-card" data-tone="risk">
+          <span class="stat-label">Apps With Visible Risks</span>
+          <span class="stat-value" id="liveRiskApps">4 / 4</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveRiskAppsBar" style="width: 100%;"></div></div>
+        </div>
+        <div class="status-card" data-tone="protect">
+          <span class="stat-label">Layered Defenses Applied</span>
+          <span class="stat-value" id="liveDefenses">0 / 6</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveDefensesBar" style="width: 0%;"></div></div>
+        </div>
+        <div class="status-card">
+          <span class="stat-label">Open Threat Events</span>
+          <span class="stat-value" id="liveOpen">5</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveOpenBar" style="width: 100%;"></div></div>
+        </div>
+      </div>
+
+      <div class="app-grid" id="appGrid"></div>
+
+      <div class="nx-actions">
+        <button class="nx-btn" id="toEventsBtn" disabled>Continue to threat events →</button>
+        <span class="label" id="appProgress">0 of 4 apps reviewed</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHASE 2 — THREAT EVENTS ============ -->
+  <section class="nx-phase" id="phase-2">
+
+    <!-- LIST VIEW -->
+    <div class="nx-card" id="eventListView">
+      <div class="nx-section-head">
+        <span class="label">Phase 02 · Threat Events</span>
+        <h2>Five events came in this shift</h2>
+        <p>Open each event. For every one, choose the responding control, decide what the WAF should do with the request, and identify which application most needs reinforcement. Feedback appears after every decision.</p>
+      </div>
+
+      <div class="status-readout">
+        <div class="status-card" data-tone="risk">
+          <span class="stat-label">Open Threat Events</span>
+          <span class="stat-value" id="liveOpen2">5</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveOpen2Bar" style="width: 100%;"></div></div>
+        </div>
+        <div class="status-card" data-tone="protect">
+          <span class="stat-label">Layered Defenses Applied</span>
+          <span class="stat-value" id="liveDefenses2">0 / 6</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveDefenses2Bar" style="width: 0%;"></div></div>
+        </div>
+        <div class="status-card">
+          <span class="stat-label">Apps Reviewed</span>
+          <span class="stat-value" id="liveReviewed2">4 / 4</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveReviewed2Bar" style="width: 100%;"></div></div>
+        </div>
+      </div>
+
+      <div class="event-list" id="eventList"></div>
+
+      <div class="nx-actions">
+        <button class="nx-btn" id="toDefenseBtn" disabled>Continue to layered defense →</button>
+        <span class="label" id="eventProgress">0 of 5 events handled</span>
+      </div>
+    </div>
+
+    <!-- DETAIL VIEW -->
+    <div class="nx-card event-detail" id="eventDetail">
+      <div class="nx-actions" style="margin-top:0; margin-bottom: 14px;">
+        <button class="nx-btn ghost" id="backToEventsBtn">← Back to event queue</button>
+      </div>
+      <div class="event-banner" id="eventBanner"></div>
+      <div id="eventQHost"></div>
+      <div class="nx-actions">
+        <button class="nx-btn secondary" id="clearEventBtn" style="display:none;">Close event &amp; return to queue →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHASE 3 — LAYERED DEFENSE ============ -->
+  <section class="nx-phase" id="phase-3">
+    <div class="nx-card">
+      <div class="nx-section-head">
+        <span class="label">Phase 03 · Layered Defense Decisions</span>
+        <h2>Strengthen the environment</h2>
+        <p>Apply each defense to see how it improves the company's posture. Each one closes a different gap — together they form a coordinated layered defense. Apply all six before moving on.</p>
+      </div>
+
+      <div class="status-readout">
+        <div class="status-card" data-tone="protect">
+          <span class="stat-label">Layered Defenses Applied</span>
+          <span class="stat-value" id="liveDefenses3">0 / 6</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveDefenses3Bar" style="width: 0%;"></div></div>
+        </div>
+        <div class="status-card" data-tone="protect">
+          <span class="stat-label">Protection Score</span>
+          <span class="stat-value" id="liveProtect">0%</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveProtectBar" style="width: 0%;"></div></div>
+        </div>
+        <div class="status-card" data-tone="risk">
+          <span class="stat-label">Risk Score</span>
+          <span class="stat-value" id="liveRisk3">100%</span>
+          <div class="stat-bar"><div class="stat-fill" id="liveRisk3Bar" style="width: 100%;"></div></div>
+        </div>
+      </div>
+
+      <div class="defense-grid" id="defenseGrid"></div>
+
+      <div class="nx-actions">
+        <button class="nx-btn" id="toReflectionBtn" disabled>Continue to reflection →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHASE 4 — REFLECTION ============ -->
+  <section class="nx-phase" id="phase-4">
+    <div class="nx-card">
+      <div class="nx-section-head">
+        <span class="label">Phase 04 · Reflection</span>
+        <h2>Consolidate what you learned</h2>
+        <p>Three short prompts. Your responses stay on this device — nothing is uploaded.</p>
+      </div>
+
+      <div class="reflection-list">
+        <div class="reflect-card">
+          <span class="q-num">Reflection 01</span>
+          <div class="q-prompt">Which application created the highest security risk and why?</div>
+          <textarea id="r1" placeholder="Two or three sentences."></textarea>
+        </div>
+        <div class="reflect-card">
+          <span class="q-num">Reflection 02</span>
+          <div class="q-prompt">Why is a WAF important even when firewalls already exist?</div>
+          <textarea id="r2" placeholder="Two or three sentences."></textarea>
+        </div>
+        <div class="reflect-card">
+          <span class="q-num">Reflection 03</span>
+          <div class="q-prompt">How do layered protection strategies reduce organizational risk?</div>
+          <textarea id="r3" placeholder="Two or three sentences."></textarea>
+        </div>
+      </div>
+
+      <div class="nx-actions">
+        <button class="nx-btn" id="toSummaryBtn">Submit reflection &amp; view summary →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PHASE 5 — SUMMARY ============ -->
+  <section class="nx-phase" id="phase-5">
+    <div class="nx-card">
+      <div class="nx-section-head">
+        <span class="label">Phase 05 · Final Security Report</span>
+        <h2>End-of-shift summary</h2>
+        <p>The dashboard below summarizes how you handled today's events and which layered defenses you applied to ShopWell's environment.</p>
+      </div>
+
+      <div class="nx-dash-grid">
+        <div class="nx-metric-card accent">
+          <span class="label">Overall Protection</span>
+          <div><span class="value" id="overallScore">0</span><span class="of"> / 100</span></div>
+          <div class="bar"><div class="bar-fill" id="overallBar"></div></div>
+          <div class="of" id="overallBand">—</div>
+        </div>
+        <div class="nx-metric-card">
+          <span class="label">Threat Response</span>
+          <div><span class="value" id="responseScore">0</span><span class="of"> / 100</span></div>
+          <div class="bar"><div class="bar-fill" id="responseBar"></div></div>
+          <div class="of" id="responseBand">—</div>
+        </div>
+        <div class="nx-metric-card">
+          <span class="label">WAF Decisions</span>
+          <div><span class="value" id="wafScore">0</span><span class="of"> / 100</span></div>
+          <div class="bar"><div class="bar-fill" id="wafBar"></div></div>
+          <div class="of" id="wafBand">—</div>
+        </div>
+        <div class="nx-metric-card">
+          <span class="label">App Targeting</span>
+          <div><span class="value" id="targetScore">0</span><span class="of"> / 100</span></div>
+          <div class="bar"><div class="bar-fill" id="targetBar"></div></div>
+          <div class="of" id="targetBand">—</div>
+        </div>
+        <div class="nx-metric-card">
+          <span class="label">Layered Defense</span>
+          <div><span class="value" id="layerScore">0</span><span class="of"> / 100</span></div>
+          <div class="bar"><div class="bar-fill" id="layerBar"></div></div>
+          <div class="of" id="layerBand">—</div>
+        </div>
+      </div>
+
+      <div class="nx-improve-card">
+        <span class="label">Recommendations</span>
+        <h3>Where to focus next</h3>
+        <ul class="nx-improve-list" id="improveList"></ul>
+      </div>
+
+      <div class="nx-takeaway">
+        <span class="label">Layered protection takeaway</span>
+        <p>A WAF protects the application layer that perimeter firewalls cannot see into. Endpoint protection and email filtering catch what reaches users. Secure configurations and updates close the doors attackers know about. Restricting administrative privileges shrinks the blast radius when something gets through. None of these alone is enough — together they form the coordinated defense the application landscape needs.</p>
+      </div>
+
+      <div class="nx-actions">
+        <button class="nx-btn" id="restartBtn">Restart simulation</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="nx-footer">
+  <p>© Nexford University · AIA3250 · Educational simulation only — no real systems are accessed.</p>
+</footer>
+
+<script>
+/* =========================================================
+   APP DATA
+   - Strictly aligned to Section 3: layered protection,
+     malware defense, secure configurations, application
+     security, WAF, endpoint protection, email/download
+     filtering, basic application-layer attacks (SQLi/XSS),
+     reducing attack surface, coordinated defense layers.
+========================================================= */
+
+/* Reusable inline SVG icons (open-source style, custom drawn) */
+const ICONS = {
+  cart:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/><path d="M3 3h2l3 12h12l2-8H6"/></svg>',
+  card:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 11h18M7 16h2"/></svg>',
+  key:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="4"/><path d="M13 12h8M17 12v3"/></svg>',
+  panel:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>',
+  shield:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6Z"/></svg>',
+  gear:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.65 1.65 0 0 0 15 19.4a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.18.42.5.78.91 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
+  lock:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  laptop:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>',
+  mail:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>'
+};
+
+/* ----- Phase 1: Four web applications ----- */
+const APPS = [
+  {
+    id: 'ecom',
+    name: 'Public Ecommerce Website',
+    desc: 'Customer-facing storefront and product catalog. Open to the public internet.',
+    icon: ICONS.cart,
+    severity: 'high',
+    risks: [
+      'CMS running an outdated version with known vulnerabilities',
+      'No WAF in front — direct exposure to web-layer attacks',
+      'Highest attack surface in the environment'
+    ]
+  },
+  {
+    id: 'payment',
+    name: 'Payment Portal',
+    desc: 'Handles checkout and card payments. PCI DSS in scope.',
+    icon: ICONS.card,
+    severity: 'high',
+    risks: [
+      'Suspicious traffic patterns observed in the last 7 days',
+      'No WAF protection despite handling cardholder data',
+      'Sensitive data flows make this a priority target'
+    ]
+  },
+  {
+    id: 'login',
+    name: 'Employee Login Portal',
+    desc: 'Authentication portal for staff accessing internal apps and dashboards.',
+    icon: ICONS.key,
+    severity: 'medium',
+    risks: [
+      'Weak administrative access controls',
+      'No alerting on failed-login patterns',
+      'Phishing campaigns regularly target this portal'
+    ]
+  },
+  {
+    id: 'admin',
+    name: 'Internal Admin Dashboard',
+    desc: 'Privileged interface used by IT and back-office staff to manage products, users, and orders.',
+    icon: ICONS.panel,
+    severity: 'high',
+    risks: [
+      'Excessive permissions granted to too many staff accounts',
+      'Endpoint protection missing on several admin laptops',
+      'Reachable from the public internet without strong restrictions'
+    ]
+  }
+];
+
+/* ----- Phase 2: Five threat events with three decisions each ----- */
+const EVENTS = [
+  {
+    id: 'E-01',
+    title: 'SQL injection attempt against the storefront',
+    desc: 'A request to /products?id=1\' OR 1=1-- has been logged. The pattern matches a well-known SQL injection signature.',
+    severity: 'High',
+    questions: [
+      {
+        kind: 'control',
+        prompt: 'Which security control should respond to this?',
+        options: ['WAF', 'Endpoint protection', 'Email filtering', 'Software updates'],
+        correct: 'WAF',
+        why: 'SQL injection is an application-layer attack inside an HTTP request. A WAF inspects HTTP traffic and blocks known injection patterns before they reach the application. Endpoint and email controls are not in this attack path.'
+      },
+      {
+        kind: 'waf',
+        prompt: 'What should the WAF do with this request?',
+        options: ['Block', 'Monitor only', 'Outside WAF scope'],
+        correct: 'Block',
+        why: 'A clear injection signature should be blocked, not just logged. WAF rules exist precisely to stop known-bad requests at the application edge.'
+      },
+      {
+        kind: 'target',
+        prompt: 'Which application most needs reinforcement after this?',
+        options: ['Public Ecommerce Website', 'Payment Portal', 'Employee Login Portal', 'Internal Admin Dashboard'],
+        correct: 'Public Ecommerce Website',
+        why: 'The storefront is the target and it currently has no WAF. Adding WAF rules and updating the underlying CMS reduces the attack surface there.'
+      }
+    ]
+  },
+  {
+    id: 'E-02',
+    title: 'Cross-site scripting (XSS) attempt on the payment portal',
+    desc: 'A request was logged with <script> content embedded in a form field on the payment page. It looks like a stored-XSS attempt.',
+    severity: 'High',
+    questions: [
+      {
+        kind: 'control',
+        prompt: 'Which security control should respond?',
+        options: ['WAF', 'Endpoint protection', 'Email filtering', 'Restrict administrative privileges'],
+        correct: 'WAF',
+        why: 'XSS is another application-layer attack carried inside web requests. A WAF can block scripts injected into form fields before they ever reach the application — that is exactly what application-layer protection is for.'
+      },
+      {
+        kind: 'waf',
+        prompt: 'What should the WAF do with this request?',
+        options: ['Block', 'Monitor only', 'Outside WAF scope'],
+        correct: 'Block',
+        why: 'Script content in form fields is malicious by intent. Blocking is appropriate — combined with secure coding so the app itself does not blindly trust user input.'
+      },
+      {
+        kind: 'target',
+        prompt: 'Which application most needs reinforcement?',
+        options: ['Public Ecommerce Website', 'Payment Portal', 'Employee Login Portal', 'Internal Admin Dashboard'],
+        correct: 'Payment Portal',
+        why: 'The payment portal handles cardholder data and is the direct target of this XSS attempt. WAF coverage here is non-negotiable for PCI scope.'
+      }
+    ]
+  },
+  {
+    id: 'E-03',
+    title: 'Phishing email targeting administrators',
+    desc: 'Several admin staff have received an email impersonating IT and asking them to confirm their credentials on a look-alike login page.',
+    severity: 'Medium',
+    questions: [
+      {
+        kind: 'control',
+        prompt: 'Which security control should respond first?',
+        options: ['Email filtering', 'WAF', 'Software updates', 'Endpoint protection'],
+        correct: 'Email filtering',
+        why: 'The attack starts in the inbox. Email filtering can block the message at the gateway based on sender reputation, suspicious links, and impersonation signals — long before the user has to make a decision.'
+      },
+      {
+        kind: 'waf',
+        prompt: 'What should the WAF do with this request?',
+        options: ['Block', 'Monitor only', 'Outside WAF scope'],
+        correct: 'Outside WAF scope',
+        why: 'A WAF protects web applications, not email. Email-borne threats are outside its scope — that is why layered defense matters: email filtering covers what the WAF cannot.'
+      },
+      {
+        kind: 'target',
+        prompt: 'Which application most needs reinforcement after this?',
+        options: ['Public Ecommerce Website', 'Payment Portal', 'Employee Login Portal', 'Internal Admin Dashboard'],
+        correct: 'Employee Login Portal',
+        why: 'If the phishing succeeds, stolen credentials get used at the employee login portal. Strengthening that portal — better access controls, login monitoring — is the next step after email filtering.'
+      }
+    ]
+  },
+  {
+    id: 'E-04',
+    title: 'Malware download attempt by an employee',
+    desc: 'An employee clicked a link that began downloading an executable file flagged as malicious by reputation services.',
+    severity: 'High',
+    questions: [
+      {
+        kind: 'control',
+        prompt: 'Which security control should respond?',
+        options: ['Endpoint protection', 'WAF', 'Software updates', 'Restrict administrative privileges'],
+        correct: 'Endpoint protection',
+        why: 'Endpoint protection (antivirus + behaviour-based controls) is the layer that stops malicious files from running on user devices. Download filtering also helps, but the endpoint is where execution would happen.'
+      },
+      {
+        kind: 'waf',
+        prompt: 'What should the WAF do with this request?',
+        options: ['Block', 'Monitor only', 'Outside WAF scope'],
+        correct: 'Outside WAF scope',
+        why: 'A WAF inspects traffic inbound to your applications. Outbound malware downloads from a user device are an endpoint and download-filtering concern, not a WAF one.'
+      },
+      {
+        kind: 'target',
+        prompt: 'Which application most needs reinforcement?',
+        options: ['Public Ecommerce Website', 'Payment Portal', 'Employee Login Portal', 'Internal Admin Dashboard'],
+        correct: 'Internal Admin Dashboard',
+        why: 'If the malware lands on an admin laptop, the immediate concern is the admin dashboard the user can reach. Endpoint protection plus least-privilege there reduces the blast radius.'
+      }
+    ]
+  },
+  {
+    id: 'E-05',
+    title: 'Unauthorized admin login attempt',
+    desc: 'Multiple failed login attempts on a privileged account have been recorded against the internal admin dashboard from an unfamiliar IP.',
+    severity: 'High',
+    questions: [
+      {
+        kind: 'control',
+        prompt: 'Which security control most directly reduces this risk?',
+        options: ['Restrict administrative privileges', 'Email filtering', 'WAF', 'Software updates'],
+        correct: 'Restrict administrative privileges',
+        why: 'Limiting who has admin rights — and how those accounts can be used — is the most direct fix. Combined with login monitoring, it reduces both the chance of compromise and the damage if it happens.'
+      },
+      {
+        kind: 'waf',
+        prompt: 'If the dashboard is web-facing, what should the WAF do?',
+        options: ['Block', 'Monitor only', 'Outside WAF scope'],
+        correct: 'Monitor only',
+        why: 'Failed-login activity is suspicious but may be a legitimate user mistyping. Monitoring (logging the attempts and alerting on patterns) is appropriate — outright blocking risks locking real admins out.'
+      },
+      {
+        kind: 'target',
+        prompt: 'Which application most needs reinforcement?',
+        options: ['Public Ecommerce Website', 'Payment Portal', 'Employee Login Portal', 'Internal Admin Dashboard'],
+        correct: 'Internal Admin Dashboard',
+        why: 'The admin dashboard is the target and currently has both excessive permissions and weak access controls. That combination is exactly what an attacker would aim at.'
+      }
+    ]
+  }
+];
+
+/* ----- Phase 3: Six layered defenses to apply ----- */
+const DEFENSES = [
+  { id: 'waf',      name: 'Enable WAF',                          icon: ICONS.shield,
+    why: 'A WAF inspects every HTTP request to your applications and blocks SQL injection, XSS, and other web-layer attacks before they reach the app. It is the dedicated protection layer for application traffic.' },
+  { id: 'configs',  name: 'Apply secure configurations',          icon: ICONS.gear,
+    why: 'Default settings often leave services exposed. Hardened configurations turn off unused features, restrict interfaces, and shrink the attack surface across every system.' },
+  { id: 'admin',    name: 'Restrict administrative privileges',   icon: ICONS.lock,
+    why: 'Limiting who can perform admin actions reduces both insider risk and the blast radius of any compromised account. Least-privilege is a foundational layered defense.' },
+  { id: 'endpoint', name: 'Enable endpoint protection',           icon: ICONS.laptop,
+    why: 'Antivirus and behaviour-based endpoint protection stop malicious files from running on user devices — the layer that catches threats that bypass email and web filters.' },
+  { id: 'email',    name: 'Enable email filtering',               icon: ICONS.mail,
+    why: 'Email filtering blocks phishing, suspicious links, and dangerous attachments before they reach the inbox — the most common entry point for attackers.' },
+  { id: 'updates',  name: 'Apply software updates',               icon: ICONS.download,
+    why: 'Outdated software contains known vulnerabilities. Patching closes the doors that attackers most reliably target — including the storefront CMS that started today\'s investigation.' }
+];
+
+/* =========================================================
+   APP STATE
+========================================================= */
+const state = {
+  phase: 0,
+  reviewedApps: new Set(),
+  eventResults: {},          // eventId -> { control, waf, target: { picked, correct } }
+  currentEventIdx: null,
+  appliedDefenses: new Set(),
+  reflections: { r1: '', r2: '', r3: '' }
+};
+
+const PHASES = [
+  { id: 0, label: 'Brief' },
+  { id: 1, label: 'Apps' },
+  { id: 2, label: 'Events' },
+  { id: 3, label: 'Defenses' },
+  { id: 4, label: 'Reflect' },
+  { id: 5, label: 'Summary' }
+];
+
+/* =========================================================
+   STEPPER + NAVIGATION + PROGRESS
+========================================================= */
+function renderStepper() {
+  const wrap = document.getElementById('stepper');
+  wrap.innerHTML = '';
+  PHASES.forEach((p, i) => {
+    if (i > 0) {
+      const div = document.createElement('span');
+      div.className = 'nx-step-divider';
+      wrap.appendChild(div);
+    }
+    const el = document.createElement('div');
+    el.className = 'nx-step';
+    if (state.phase === p.id) el.classList.add('is-active');
+    if (state.phase > p.id)   el.classList.add('is-done');
+    el.innerHTML = `<span class="num">${state.phase > p.id ? '✓' : String(p.id).padStart(2,'0')}</span><span>${p.label}</span>`;
+    wrap.appendChild(el);
+  });
+  updateProgressMeter();
+}
+function updateProgressMeter() {
+  const pct = Math.round((state.phase / (PHASES.length - 1)) * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressMeta').textContent = pct + '% complete';
+}
+function gotoPhase(n) {
+  document.querySelectorAll('.nx-phase').forEach(el => el.classList.remove('is-visible'));
+  document.getElementById(`phase-${n}`).classList.add('is-visible');
+  state.phase = n;
+  renderStepper();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* =========================================================
+   LIVE READOUTS
+   - Risk apps drops as defenses are applied (visual approximation)
+   - Open events drops as events get cleared
+   - Defenses applied counter updates everywhere
+========================================================= */
+function updateLiveStatus() {
+  const cleared = EVENTS.filter(e => isEventDone(e.id)).length;
+  const remaining = EVENTS.length - cleared;
+  const defensesApplied = state.appliedDefenses.size;
+  const defenseFrac = defensesApplied / DEFENSES.length;
+
+  // Apps with visible risks: visually decreases as defenses get applied
+  const riskAppsCount = Math.max(0, APPS.length - Math.floor(defenseFrac * APPS.length));
+
+  // Set values across all phase readouts
+  setText('liveRiskApps',  `${riskAppsCount} / ${APPS.length}`);
+  setBar ('liveRiskAppsBar', (riskAppsCount / APPS.length) * 100);
+
+  setText('liveDefenses',  `${defensesApplied} / ${DEFENSES.length}`);
+  setBar ('liveDefensesBar', defenseFrac * 100);
+  setText('liveDefenses2', `${defensesApplied} / ${DEFENSES.length}`);
+  setBar ('liveDefenses2Bar', defenseFrac * 100);
+  setText('liveDefenses3', `${defensesApplied} / ${DEFENSES.length}`);
+  setBar ('liveDefenses3Bar', defenseFrac * 100);
+
+  setText('liveOpen',  remaining);
+  setBar ('liveOpenBar', (remaining / EVENTS.length) * 100);
+  setText('liveOpen2', remaining);
+  setBar ('liveOpen2Bar', (remaining / EVENTS.length) * 100);
+
+  setText('liveReviewed2', `${state.reviewedApps.size} / ${APPS.length}`);
+  setBar ('liveReviewed2Bar', (state.reviewedApps.size / APPS.length) * 100);
+
+  // Phase 3-only stats
+  setText('liveProtect',   Math.round(defenseFrac * 100) + '%');
+  setBar ('liveProtectBar', defenseFrac * 100);
+  setText('liveRisk3',     Math.round((1 - defenseFrac) * 100) + '%');
+  setBar ('liveRisk3Bar',   (1 - defenseFrac) * 100);
+}
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+function setBar(id, pct) {
+  const el = document.getElementById(id);
+  if (el) el.style.width = pct + '%';
+}
+
+/* =========================================================
+   PHASE 1 — APPLICATION REVIEW
+========================================================= */
+function renderApps() {
+  const grid = document.getElementById('appGrid');
+  grid.innerHTML = '';
+  APPS.forEach(app => {
+    const card = document.createElement('div');
+    card.className = 'app-card' + (state.reviewedApps.has(app.id) ? ' is-reviewed' : '');
+    card.dataset.sev = app.severity;
+    card.innerHTML = `
+      <div class="head">
+        <div class="icon-box">${app.icon}</div>
+        <div>
+          <div class="name">${app.name}</div>
+          <div class="desc">${app.desc}</div>
+        </div>
+      </div>
+      <span class="sev-pill">${app.severity} risk</span>
+      <span class="risks-label">Visible Risks</span>
+      <ul class="risks">${app.risks.map(r => `<li>${r}</li>`).join('')}</ul>
+    `;
+    card.addEventListener('click', () => {
+      state.reviewedApps.add(app.id);
+      card.classList.add('is-reviewed');
+      updateAppProgress();
+    });
+    grid.appendChild(card);
+  });
+}
+function updateAppProgress() {
+  const n = state.reviewedApps.size;
+  document.getElementById('appProgress').textContent = `${n} of ${APPS.length} apps reviewed`;
+  document.getElementById('toEventsBtn').disabled = n < APPS.length;
+  updateLiveStatus();
+}
+
+/* =========================================================
+   PHASE 2 — THREAT EVENTS
+========================================================= */
+function isEventDone(eventId) {
+  const r = state.eventResults[eventId];
+  if (!r) return false;
+  return r.control && r.waf && r.target;
+}
+function renderEventList() {
+  const list = document.getElementById('eventList');
+  list.innerHTML = '';
+  EVENTS.forEach((e, idx) => {
+    const done = isEventDone(e.id);
+    const item = document.createElement('div');
+    item.className = 'event-item' + (done ? ' is-done' : '');
+    item.innerHTML = `
+      <span class="ev-num">${e.id}</span>
+      <div>
+        <div class="ev-ttl">${e.title}</div>
+        <div class="ev-meta">${e.severity.toUpperCase()} · ${done ? 'Closed' : 'Open · click to handle'}</div>
+      </div>
+      <span class="ev-status">${done ? '✓ Cleared' : 'Open'}</span>
+    `;
+    item.addEventListener('click', () => openEvent(idx));
+    list.appendChild(item);
+  });
+  const closed = EVENTS.filter(e => isEventDone(e.id)).length;
+  document.getElementById('eventProgress').textContent = `${closed} of ${EVENTS.length} events handled`;
+  document.getElementById('toDefenseBtn').disabled = closed < EVENTS.length;
+  updateLiveStatus();
+}
+function openEvent(idx) {
+  state.currentEventIdx = idx;
+  const e = EVENTS[idx];
+  document.getElementById('eventListView').style.display = 'none';
+  document.getElementById('eventDetail').classList.add('is-open');
+
+  // Banner
+  document.getElementById('eventBanner').innerHTML = `
+    <div class="head">${e.id} · Severity ${e.severity.toUpperCase()}</div>
+    <div class="ttl">${e.title}</div>
+    <div class="desc">${e.desc}</div>
+  `;
+
+  // Build the three question blocks
+  const host = document.getElementById('eventQHost');
+  host.innerHTML = '';
+  const r = state.eventResults[e.id] || {};
+  const labelMap = { control: 'Decision · Responding Control', waf: 'Decision · WAF Action', target: 'Decision · Affected Application' };
+
+  e.questions.forEach((q, qIdx) => {
+    const block = document.createElement('div');
+    block.className = 'q-block';
+    block.dataset.kind = q.kind;
+    block.innerHTML = `
+      <span class="q-meta">${labelMap[q.kind]}</span>
+      <div class="prompt">${q.prompt}</div>
+      <div class="options"></div>
+      <div class="q-feedback"></div>
+    `;
+    const opts = block.querySelector('.options');
+    q.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'opt-pill';
+      btn.type = 'button';
+      btn.textContent = opt;
+      btn.addEventListener('click', () => answerEventQ(e.id, q.kind, opt, q.correct, q.why, btn, block));
+      opts.appendChild(btn);
+    });
+    host.appendChild(block);
+
+    // Restore prior answers if learner returns to this event
+    if (r[q.kind]) {
+      block.classList.add('is-graded');
+      block.querySelectorAll('.opt-pill').forEach(b => {
+        b.disabled = true;
+        if (b.textContent === q.correct) b.classList.add('is-correct');
+        if (b.textContent === r[q.kind].picked && b.textContent !== q.correct) b.classList.add('is-wrong');
+      });
+      block.querySelector('.q-feedback').innerHTML =
+        `<strong>${r[q.kind].correct ? 'Correct.' : 'Not quite.'}</strong> ${q.why}`;
+    }
+  });
+
+  // Show "close event" only when all 3 answered
+  const answered = ['control','waf','target'].every(k => r[k]);
+  document.getElementById('clearEventBtn').style.display = answered ? 'inline-block' : 'none';
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function answerEventQ(eventId, kind, picked, correctVal, why, btn, block) {
+  if (block.classList.contains('is-graded')) return;
+  const correct = picked === correctVal;
+  state.eventResults[eventId] = state.eventResults[eventId] || {};
+  state.eventResults[eventId][kind] = { picked, correct };
+
+  block.classList.add('is-graded');
+  block.querySelectorAll('.opt-pill').forEach(b => {
+    b.disabled = true;
+    if (b.textContent === correctVal) b.classList.add('is-correct');
+    if (b.textContent === picked && !correct) b.classList.add('is-wrong');
+  });
+  block.querySelector('.q-feedback').innerHTML = `<strong>${correct ? 'Correct.' : 'Not quite.'}</strong> ${why}`;
+
+  // If all three answered, surface the close button
+  const r = state.eventResults[eventId];
+  if (r.control && r.waf && r.target) {
+    document.getElementById('clearEventBtn').style.display = 'inline-block';
+  }
+  updateLiveStatus();
+}
+function backToEventList() {
+  document.getElementById('eventDetail').classList.remove('is-open');
+  document.getElementById('eventListView').style.display = 'block';
+  renderEventList();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* =========================================================
+   PHASE 3 — LAYERED DEFENSE TOGGLES
+========================================================= */
+function renderDefenses() {
+  const grid = document.getElementById('defenseGrid');
+  grid.innerHTML = '';
+  DEFENSES.forEach(d => {
+    const applied = state.appliedDefenses.has(d.id);
+    const card = document.createElement('div');
+    card.className = 'defense-card' + (applied ? ' is-applied' : '');
+    card.innerHTML = `
+      <div class="icon-box">${d.icon}</div>
+      <div class="body">
+        <div class="name">${d.name}</div>
+        <p class="why">${d.why}</p>
+        <button class="apply-btn" type="button">${applied ? '✓ Applied' : 'Apply control'}</button>
+        <div class="defense-feedback">✓ Layer added — protection score increased.</div>
+      </div>
+    `;
+    card.querySelector('.apply-btn').addEventListener('click', () => applyDefense(d.id, card));
+    grid.appendChild(card);
+  });
+  updateDefenseProgress();
+}
+function applyDefense(id, card) {
+  if (state.appliedDefenses.has(id)) return;
+  state.appliedDefenses.add(id);
+  card.classList.add('is-applied');
+  card.querySelector('.apply-btn').textContent = '✓ Applied';
+  updateDefenseProgress();
+  updateLiveStatus();
+}
+function updateDefenseProgress() {
+  document.getElementById('toReflectionBtn').disabled = state.appliedDefenses.size < DEFENSES.length;
+}
+
+/* =========================================================
+   REFLECTION CAPTURE
+========================================================= */
+function captureReflections() {
+  state.reflections.r1 = document.getElementById('r1').value.trim();
+  state.reflections.r2 = document.getElementById('r2').value.trim();
+  state.reflections.r3 = document.getElementById('r3').value.trim();
+}
+
+/* =========================================================
+   PHASE 5 — SUMMARY
+========================================================= */
+function renderSummary() {
+  // Score by question kind across all events
+  const tally = (kind) => {
+    let c = 0, t = 0;
+    EVENTS.forEach(e => {
+      const r = state.eventResults[e.id];
+      if (r && r[kind]) {
+        t++;
+        if (r[kind].correct) c++;
+      }
+    });
+    return t ? Math.round((c / t) * 100) : 0;
+  };
+  const responseScore = tally('control');
+  const wafScore      = tally('waf');
+  const targetScore   = tally('target');
+  const layerScore    = Math.round((state.appliedDefenses.size / DEFENSES.length) * 100);
+
+  // Overall: weighted blend
+  const overall = Math.round(
+    responseScore * 0.25 +
+    wafScore      * 0.25 +
+    targetScore   * 0.20 +
+    layerScore    * 0.20 +
+    (state.reviewedApps.size / APPS.length) * 100 * 0.10
+  );
+
+  setMetric('overall',  overall);
+  setMetric('response', responseScore);
+  setMetric('waf',      wafScore);
+  setMetric('target',   targetScore);
+  setMetric('layer',    layerScore);
+
+  // Recommendations
+  const list = document.getElementById('improveList');
+  list.innerHTML = '';
+  const items = [];
+  if (responseScore < 100) items.push({ ok:false, text:'<strong>Control selection:</strong> match the responding control to the layer the threat lives at — WAF for web traffic, email filtering for inbox attacks, endpoint protection for malicious files.' });
+  if (wafScore      < 100) items.push({ ok:false, text:'<strong>WAF reasoning:</strong> remember that a WAF only protects web applications. Block clearly malicious patterns, monitor ambiguous activity, and recognize when something is outside its scope.' });
+  if (targetScore   < 100) items.push({ ok:false, text:'<strong>App targeting:</strong> trace each event back to the specific application it threatens. The right reinforcement starts with the right target.' });
+  if (layerScore    < 100) items.push({ ok:false, text:'<strong>Layered defense:</strong> apply every layer next time. No single control is enough — coordinated layers cover each other\'s blind spots.' });
+  if (items.length === 0) items.push({ ok:true, text:'No major gaps — present this report to the SOC Lead with confidence.' });
+  items.forEach(it => {
+    const li = document.createElement('li');
+    if (it.ok) li.classList.add('ok');
+    li.innerHTML = it.text;
+    list.appendChild(li);
+  });
+}
+function setMetric(prefix, score) {
+  document.getElementById(`${prefix}Score`).textContent = score;
+  setTimeout(() => { document.getElementById(`${prefix}Bar`).style.width = score + '%'; }, 60);
+  document.getElementById(`${prefix}Band`).textContent = scoreBand(score);
+}
+function scoreBand(s) {
+  if (s >= 90) return 'Excellent';
+  if (s >= 75) return 'Strong';
+  if (s >= 60) return 'Adequate';
+  if (s >= 40) return 'Needs improvement';
+  return 'Major gaps';
+}
+
+/* =========================================================
+   RESET
+========================================================= */
+function restart() {
+  state.phase = 0;
+  state.reviewedApps = new Set();
+  state.eventResults = {};
+  state.currentEventIdx = null;
+  state.appliedDefenses = new Set();
+  state.reflections = { r1: '', r2: '', r3: '' };
+
+  ['r1','r2','r3'].forEach(id => document.getElementById(id).value = '');
+  ['overall','response','waf','target','layer'].forEach(p => {
+    document.getElementById(`${p}Score`).textContent = '0';
+    document.getElementById(`${p}Bar`).style.width = '0%';
+    document.getElementById(`${p}Band`).textContent = '—';
+  });
+  document.getElementById('eventDetail').classList.remove('is-open');
+  document.getElementById('eventListView').style.display = 'block';
+
+  renderApps();
+  renderEventList();
+  renderDefenses();
+  updateAppProgress();
+  updateDefenseProgress();
+  updateLiveStatus();
+  gotoPhase(0);
+}
+
+/* =========================================================
+   EVENT WIRING
+========================================================= */
+document.getElementById('startBtn').addEventListener('click', () => gotoPhase(1));
+document.getElementById('toEventsBtn').addEventListener('click', () => gotoPhase(2));
+document.getElementById('backToEventsBtn').addEventListener('click', backToEventList);
+document.getElementById('clearEventBtn').addEventListener('click', backToEventList);
+document.getElementById('toDefenseBtn').addEventListener('click', () => gotoPhase(3));
+document.getElementById('toReflectionBtn').addEventListener('click', () => gotoPhase(4));
+document.getElementById('toSummaryBtn').addEventListener('click', () => {
+  captureReflections();
+  gotoPhase(5);
+  renderSummary();
+});
+document.getElementById('restartBtn').addEventListener('click', restart);
+
+/* =========================================================
+   BOOT
+========================================================= */
+renderStepper();
+renderApps();
+renderEventList();
+renderDefenses();
+updateLiveStatus();
+</script>
+</body>
+</html>
